@@ -56,6 +56,7 @@ nav:
       - reference/index.md
       - Language spec: reference/spec.md
       - Command line: reference/cli.md
+      - Browser (JavaScript): reference/javascript.md
       - Editor support: reference/editors.md
 
 markdown_extensions:
