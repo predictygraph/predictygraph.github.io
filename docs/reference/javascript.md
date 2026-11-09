@@ -6,12 +6,12 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Browser (JavaScript)
 
-[predictygraph-js](https://github.com/predictygraph/predictygraph-js) renders `.pdg` diagrams to SVG in the browser, with the same layout, routing and themes as `pdg`. It has no runtime dependencies (27 kB gzipped).
+[predictygraph-js](https://github.com/predictygraph/predictygraph-js) (npm package [`predictygraph`](https://www.npmjs.com/package/predictygraph)) renders `.pdg` diagrams to SVG in the browser, with the same layout, routing and themes as `pdg`. It has no runtime dependencies (27 kB gzipped).
 
 ## Script tag
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/predictygraph-js"></script>
+<script src="https://cdn.jsdelivr.net/npm/predictygraph"></script>
 
 <pre class="pdg">
 graph dir=LR
@@ -24,11 +24,11 @@ On page load every `pre.pdg`, `div.pdg` and `code.language-pdg` element is repla
 ## ES module
 
 ```sh
-npm install predictygraph-js
+npm install predictygraph
 ```
 
 ```js
-import { render } from "predictygraph-js";
+import { render } from "predictygraph";
 
 element.innerHTML = render(source, { theme: "nord" });
 ```
