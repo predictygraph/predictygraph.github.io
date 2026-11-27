@@ -29,7 +29,8 @@ File extension: `.pdg`. Encoding: UTF-8.
 - Classes: `.name` attaches a CSS class.
 - Attributes: `key=value` where value is an identifier, number, string, or `x,y`.
   No spaces around `=` (only `let NAME = VALUE` allows them).
-- Statements end at newline or `;`. `{` opens a block, `}` closes it (own line or end of line).
+- Statements end at newline or `;`, also right after an unquoted attribute value
+  (`a "" width=9; b "B"`). `{` opens a block, `}` closes it (own line or end of line).
 - Keywords (`graph css default group let def use bracket legend node edge`) only count
   at the start of a statement; elsewhere they are ordinary IDs (`group node { ... }`).
 
@@ -156,6 +157,9 @@ Per-edge attributes override arrow defaults:
 Automatic routing rules (layered layouts):
 - Edges between the same two nodes are offset in parallel; `A <-> B` draws one double-headed edge.
 - Ortho edges sharing a target (fan-in) or source (fan-out) turn at one common level, forming a bus.
+  An edge whose boxes overlap usually runs straight instead (through the narrower box's
+  centre when one box spans the other); when that straight run would
+  cross a sibling's bend, the whole fan leaves from one point and merges into the bus.
 - Curved edges sharing a side of a node (fan-out or fan-in) swing at one common level, so a fan
   to targets at different distances does not cross itself.
 - Rectangular nodes that overlap on the cross axis are joined by a single straight line (no jog).
@@ -183,7 +187,9 @@ Edge endpoints may be node IDs or group IDs. `a -> pool` attaches to the group's
   edge's longest run (below a horizontal run, right of a vertical one).
 - `label-at=start|end` on a bent edge puts the label over its first or last horizontal
   run, with no background patch (draw.io style). Default: the run into the target.
-- `width=W height=H`: minimum size.
+- `width=W height=H`: minimum size, on nodes and groups (CSS `width`/`height` or
+  `min-width`/`min-height` do the same). A group made wider keeps its content centred,
+  or shares the space out with `justify=fill`.
 - `at=x,y`: position, only honoured by `layout=fixed`.
 - `layer=back` (or CSS `layer: back`): draw the node under the edges, like a group.
   For coloured backgrounds and panels that lines run across.
@@ -234,13 +240,24 @@ routed between real nodes.
   - `dir=TB|BT|LR|RL`
   - `balance=center|start|end|median`: `center` centres each rank, `median` pulls
     nodes towards their neighbours (dot-like), `start`/`end` justify ranks.
-  - `rank-gap=60 node-gap=30`
+  - `rank-gap=60 node-gap=30`. A labelled edge widens its rank gap so the label fits:
+    by the label's height top to bottom, and in `dir=LR|RL` (where the label runs along
+    the gap) to the label's width plus margins.
   - `order=source|auto`: `source` keeps file order inside each rank (no
     crossing minimisation, the most stable); `auto` minimises crossings.
+- `graph padding=N`: margin around the whole diagram (default 16px; `padding=0` for none).
 - `layout=grid`: `cols=N` (or `rows=N`), `align=center|start|end`, `gap=24`.
 - `layout=row` / `layout=column`: single line, `align=`, `gap=`. `align=stretch` makes
   every child as wide (column) or tall (row) as the largest: equal-width tiers for
   stack diagrams. A stretched group keeps its content left; `justify=center` centres it.
+  `justify=fill` on a row (column) that is made wider (taller), by `align=stretch` or
+  `width=`, shares the extra space equally among its children, so cards in a tier end
+  up the same size and fill it. Likewise a stretched column (row) made wider (taller)
+  passes the extra on to its children, all the way down: `graph { min-width: 800px }`
+  on a column of stretched tiers makes every tier 800px wide (decktile uses this to draw
+  a diagram exactly as wide as its slide column).
+- `.bare`: a built-in class for an invisible helper group (no fill, no outline, no
+  padding), for lining items up without drawing a box.
 - `layout=radial`: `center=ID` (default first child), `radius=auto|N`.
 - `layout=fixed`: children use `at=x,y` (top-left, relative to the container).
 
@@ -264,11 +281,57 @@ Stylesheets are layered, each overriding the one before:
 Themes only set colours and shape unless their TOML sets `[shape] font`, so the
 default font survives a theme change.
 
+### Theme files (TOML)
+
+A theme is a TOML file (bundled ones by name, others by path or `PDG_THEME_PATH`):
+
+- `schema = 1`, `name`, `dark = true|false`, `extends = "other"` (the child's tables
+  are merged over the parent's; `css` strings stack, parent first).
+- `[palette]`: named colours, each `#rrggbb` or the name of another entry
+  (`edge-ink = "ink"`). Required: `bg surface fg muted border` and the hues `red orange
+  yellow green cyan blue purple`. Every entry becomes a CSS variable (`var(--ink)`),
+  each hue also gets a `-soft` tint, and `bg-alt` defaults to a mix of surface and bg.
+  Brand colours beyond the hues go here too, so diagrams name roles, not hex codes.
+- `[roles]`: which palette entry plays `accent danger node-fill node-stroke node-text
+  group-fill group-stroke group-text edge edge-text`.
+- `[shape]`: `radius`, `font`, `edge-width`.
+- `[classes]`: named classes for nodes, groups and edges, e.g.
+  `lime = { fill = "lime", color = "ink", sub = "ink-2" }`. Keys: `fill`, `stroke`
+  (default: the fill), `color` (text), `title-fill`, `sub` (subtitle colour), `edge`
+  (colour of `edge.lime`, default: the fill), `font-weight` and `sub-weight` (`400`,
+  `"bold"`). Colours are palette names or CSS colours.
+  `.lime` then works on any node, group or edge.
+- Generic classes (every theme): `.label` (text without a box, regular weight),
+  `.plain` (regular, fg), `.strong` (bold, fg), `.quiet` (regular, muted), `.chip`
+  (surface fill, no outline), `.card` (bg fill, border hairline), `.frame` (bg fill, fg
+  outline), `.outline` (no fill; colour it with `.stroke-<name>`), `.placeholder` (free
+  slot: surface fill, border outline), `.ghost` (dashed muted outline, muted text),
+  `.band` (fill, no outline), `.open` (group without a box; unlike `.bare` it keeps its
+  padding), and `.on-<name>` for every palette entry: filled with that colour, text and
+  subtitle in `on-<name>` from the palette if set (`on-mint = "white"`), else whichever
+  of fg and bg contrasts more. A theme's `[classes]` and `css` may restyle any of them.
+- `utilities = true`: one class per palette entry and property, so diagrams pick colours
+  and weights by name without CSS: `.fill-<name>` (nodes, groups), `.stroke-<name>`,
+  `.text-<name>`, `.sub-<name>` (subtitle colour), `.fill-none`, `.stroke-none`, and
+  `.regular` (400), `.bold` (700), `.heavy` (900). They come after `[classes]` and the
+  theme's `css`, so `a "A" .lime .text-ink .regular` is a lime box with regular ink text;
+  css in the `.pdg` file still wins.
+- `css`: free CSS appended after the generated rules (`var(--name)` works).
+- `[seaborn]`: chart settings for decktile; ignored by pdg.
+
 Supported properties:
 
 - Box: `fill`, `stroke`, `stroke-width`, `stroke-dasharray`, `border-radius`,
   `padding`, `min-width`, `min-height`, `opacity`, `shadow` (`none|soft`)
 - Text: `color`, `font-family`, `font-size`, `font-weight`, `font-style`, `text-align`
+- Font sizes: a node without its own `font-size` takes the graph's (`graph { font-size }`,
+  default 14px). `em` and `%` on nodes, groups and edges are relative to the graph's size,
+  like CSS `rem`: a group's `font-size` is its title size, so it does not shrink the
+  nodes inside it. On text parts (`sub`, `label`, `step`) they are relative to the owner.
+  `rem` is always relative to the graph's size, on text parts too, so a theme can define
+  one type scale (`--t12: 0.8rem`) that means the same everywhere.
+  A host that sets the graph size (decktile: the slide's body size) so scales every
+  diagram's text with one value.
 - Edge: `stroke`, `stroke-width`, `stroke-dasharray`, `arrow`, `head`, `route`
 - Group: everything a node has plus `label-position: top|bottom|above` (`above`: the title sits outside, over the outline)
 - Custom properties `--name: value` and `var(--name)` are supported, so slidr themes
