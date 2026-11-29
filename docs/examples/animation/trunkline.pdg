@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Reza Jelveh
+#
+# SPDX-License-Identifier: CC-BY-4.0
+
 # Dual-path backbone on the trunkline theme: draw-in route, ring flows, background grid.
 graph dir=LR theme=trunkline route=ortho radius=0 diagonal=always grid=40 rank-gap=170 balance=center
 dc "Data center" sub="GPU racks"
